@@ -12,9 +12,9 @@ class InputDeviceScanner(context: Context) {
     private var started = false
 
     private val deviceListener = object : InputManager.InputDeviceListener {
-        override fun onInputDeviceAdded(deviceId: Int) = refresh()
-        override fun onInputDeviceRemoved(deviceId: Int) = refresh()
-        override fun onInputDeviceChanged(deviceId: Int) = refresh()
+        override fun onInputDeviceAdded(deviceId: Int) { refresh() }
+        override fun onInputDeviceRemoved(deviceId: Int) { refresh() }
+        override fun onInputDeviceChanged(deviceId: Int) { refresh() }
     }
 
     fun start(onChanged: (List<GamepadDevice>) -> Unit) {
