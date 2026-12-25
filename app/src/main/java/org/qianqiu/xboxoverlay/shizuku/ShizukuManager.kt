@@ -177,9 +177,11 @@ object ShizukuManager {
             .debuggable(false)
             .version(1)
 
-        var bound = false
-        try {
-        bindInFlight = bound
+        bindInFlight = true
+        runCatching { Shizuku.bindUserService(args, connection) }.onFailure {
+            postState(State.ERROR, "绑定底层服务失败：${it.message}")
+            bindInFlight = false
+        }
         if (bindInFlight) postState(State.GRANTED, "正在连接底层服务…")
     }
 
