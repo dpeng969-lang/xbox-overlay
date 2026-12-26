@@ -37,7 +37,7 @@ data class GamepadDevice(
     val hatY: AxisRange?
 ) {
     val isGamepad: Boolean
-        get() = sources and (InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_JOYSTICK) != 0
+        get() = (sources and InputDevice.SOURCE_CLASS_JOYSTICK) != 0 || (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
 
     val hasAnalog: Boolean
         get() = leftStick != null || rightStick != null || leftTrigger != null || rightTrigger != null
@@ -85,6 +85,6 @@ data class GamepadDevice(
         }
 
         fun isGamepadSource(sources: Int): Boolean =
-            sources and (InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_JOYSTICK) != 0
+            (sources and InputDevice.SOURCE_CLASS_JOYSTICK) != 0 || (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
     }
 }
