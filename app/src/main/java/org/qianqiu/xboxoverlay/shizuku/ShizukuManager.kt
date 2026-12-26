@@ -175,7 +175,7 @@ object ShizukuManager {
             .daemon(false)
             .processNameSuffix("evdev")
             .debuggable(false)
-            .version(2)
+            .version(3)
 
         bindInFlight = true
         runCatching { Shizuku.bindUserService(args, connection) }.onFailure {

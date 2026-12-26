@@ -99,7 +99,7 @@ class EvdevUserService : IEvdevService.Stub() {
 
     private fun findNode(deviceName: String): String? {
         if (deviceName.isNotBlank()) {
-            findNodeFromProc(deviceName)?.let { return it }
+            findNodeFromGetevent(deviceName)?.let { return it }
         }
 
         val files = File("/dev/input").listFiles { f -> f.name.startsWith("event") } ?: return null
@@ -149,5 +149,24 @@ class EvdevUserService : IEvdevService.Stub() {
         val output = process.inputStream.bufferedReader().readText()
         process.waitFor()
         return output
+    }
+
+    private fun findNodeFromGetevent(deviceName: String): String? {
+        val out = runCatching { exec("/system/bin/getevent", "-p") }.getOrNull() ?: return null
+        var current: String? = null
+        for (line in out.lineSequence()) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("add device")) {
+                val idx = trimmed.indexOf("/dev/input/")
+                current = if (idx >= 0) trimmed.substring(idx).trim() else null
+                continue
+            }
+            if (trimmed.startsWith("name:") && current != null) {
+                if (trimmed.contains(deviceName, ignoreCase = true)) {
+                    return current
+                }
+            }
+        }
+        return null
     }
 }
