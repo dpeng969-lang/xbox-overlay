@@ -3,6 +3,7 @@ package org.qianqiu.xboxoverlay.shizuku
 import android.os.Process
 import java.io.File
 import java.io.FileInputStream
+import java.io.InterruptedIOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -37,7 +38,9 @@ class EvdevUserService : IEvdevService.Stub() {
                 runCatching { callback.onReady(node, info) }
                 readLoop(File(node), callback)
             } catch (t: Throwable) {
-                if (running) runCatching { callback.onError("读取失败：${t.message}") }
+                if (t !is InterruptedIOException && running) {
+                    runCatching { callback.onError("读取失败：${t.message}") }
+                }
             }
         }, "evdev-reader").apply { start() }
     }
@@ -47,13 +50,11 @@ class EvdevUserService : IEvdevService.Stub() {
     }
 
     override fun listDevices(): String = buildString {
-        appendLine("== /dev/input ==")
-        File("/dev/input").listFiles()?.sortedBy { it.name }?.forEach { f ->
-            val name = runCatching {
-                File("/sys/class/input/${f.name}/device/name").readText().trim()
-            }.getOrDefault("?")
-            appendLine("${f.name}  ${if (f.canRead()) "可读" else "不可读"}  $name")
-        }
+        appendLine("== /proc/bus/input/devices ==")
+        append(
+            runCatching { File("/proc/bus/input/devices").readText() }
+                .getOrElse { "读取失败：${it.message}" }
+        )
         appendLine()
         appendLine("== getevent -p ==")
         append(
@@ -97,6 +98,10 @@ class EvdevUserService : IEvdevService.Stub() {
     }
 
     private fun findNode(deviceName: String): String? {
+        if (deviceName.isNotBlank()) {
+            findNodeFromProc(deviceName)?.let { return it }
+        }
+
         val files = File("/dev/input").listFiles { f -> f.name.startsWith("event") } ?: return null
         val readable = files.filter { it.canRead() }.sortedBy { it.name }
         if (readable.isEmpty()) return null
@@ -115,6 +120,20 @@ class EvdevUserService : IEvdevService.Stub() {
         }?.let { return it.absolutePath }
 
         return readable.first().absolutePath
+    }
+
+    private fun findNodeFromProc(deviceName: String): String? {
+        val text = runCatching { File("/proc/bus/input/devices").readText() }.getOrNull() ?: return null
+        for (block in text.split("\n\n")) {
+            val lines = block.lines()
+            val nameLine = lines.firstOrNull { it.startsWith("N:") } ?: continue
+            if (!nameLine.contains(deviceName, ignoreCase = true)) continue
+            val handlerLine = lines.firstOrNull { it.startsWith("H:") } ?: continue
+            val eventName = Regex("""event\d+""").find(handlerLine)?.value ?: continue
+            val node = File("/dev/input/$eventName")
+            if (node.exists()) return node.absolutePath
+        }
+        return null
     }
 
     private fun nodeName(file: File): String = runCatching {
