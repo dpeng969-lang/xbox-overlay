@@ -2,9 +2,7 @@ package org.qianqiu.xboxoverlay
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -28,8 +26,13 @@ import org.qianqiu.xboxoverlay.input.GamepadState
 import org.qianqiu.xboxoverlay.overlay.XboxControllerView
 import org.qianqiu.xboxoverlay.settings.SettingsActivity
 import org.qianqiu.xboxoverlay.shizuku.ShizukuManager
+import org.qianqiu.xboxoverlay.ui.MiuixStyle
+import org.qianqiu.xboxoverlay.ui.miuixButton
+import org.qianqiu.xboxoverlay.ui.miuixCard
+import org.qianqiu.xboxoverlay.ui.miuixDp
+import org.qianqiu.xboxoverlay.ui.miuixSub
+import org.qianqiu.xboxoverlay.ui.miuixTitle
 import java.util.Locale
-import kotlin.math.roundToInt
 
 class MainActivity : Activity(), GamepadRepository.Listener, ShizukuManager.Listener {
 
@@ -61,6 +64,9 @@ class MainActivity : Activity(), GamepadRepository.Listener, ShizukuManager.List
         super.onResume()
         manager.start()
         ShizukuManager.refreshState()
+        if (Prefs.shizukuMode && ShizukuManager.state == ShizukuManager.State.GRANTED && !ShizukuManager.streaming) {
+            ShizukuManager.startStream(GamepadRepository.state.deviceName)
+        }
         scheduleUiUpdate()
     }
 
@@ -94,33 +100,34 @@ class MainActivity : Activity(), GamepadRepository.Listener, ShizukuManager.List
         runOnUiThread { renderShizuku() }
     }
 
+
     private fun buildUi() {
-        val scroll = ScrollView(this).apply { setBackgroundColor(0xFFF6F7F9.toInt()) }
+        val scroll = ScrollView(this).apply { setBackgroundColor(MiuixStyle.BG) }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(24), dp(18), dp(28))
+            setPadding(miuixDp(16), miuixDp(28), miuixDp(16), miuixDp(28))
         }
         scroll.addView(root, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
         root.addView(TextView(this).apply {
             text = "Xbox Overlay"
-            textSize = 26f
+            textSize = 30f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(0xFFEB4691.toInt())
+            setTextColor(MiuixStyle.TEXT)
         })
         root.addView(TextView(this).apply {
             text = "手柄输入可视化 · v${versionName()}"
             textSize = 13f
-            setTextColor(0xFF8B93A2.toInt())
-            setPadding(0, dp(2), 0, dp(18))
+            setTextColor(MiuixStyle.SUB)
+            setPadding(0, miuixDp(2), 0, miuixDp(20))
         })
 
-        val statusCard = card()
-        statusCard.addView(title("手柄状态"))
+        val statusCard = miuixCard()
+        statusCard.addView(miuixTitle("手柄状态"))
         statusText = TextView(this).apply {
             text = "正在扫描…"
             textSize = 15f
-            setPadding(0, dp(8), 0, dp(10))
+            setPadding(0, miuixDp(8), 0, miuixDp(10))
         }
         statusCard.addView(statusText)
         deviceSpinner = Spinner(this).apply {
@@ -133,58 +140,42 @@ class MainActivity : Activity(), GamepadRepository.Listener, ShizukuManager.List
         statusCard.addView(deviceSpinner)
         root.addView(statusCard)
 
-        val previewCard = card()
-        previewCard.addView(title("实时预览"))
+        val previewCard = miuixCard()
+        previewCard.addView(miuixTitle("实时预览"))
         preview = XboxControllerView(this)
         previewCard.addView(
             preview,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
+            ).apply { topMargin = miuixDp(10) }
         )
         axisText = TextView(this).apply {
             textSize = 13f
-            setTextColor(0xFF5A6270.toInt())
-            setPadding(0, dp(8), 0, 0)
+            setTextColor(MiuixStyle.SUB)
+            setPadding(0, miuixDp(8), 0, 0)
         }
         previewCard.addView(axisText)
         root.addView(previewCard)
 
-        val overlayCard = card()
-        overlayCard.addView(title("悬浮窗"))
-        overlayButton = Button(this).apply {
-            text = "开启悬浮窗"
-            setOnClickListener { toggleOverlay() }
-        }
-        overlayCard.addView(
-            overlayButton,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
-        )
-        overlayCard.addView(Button(this).apply {
-            text = "悬浮窗外观设置"
-            setOnClickListener {
-                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
-            }
+        val overlayCard = miuixCard()
+        overlayCard.addView(miuixTitle("悬浮窗"))
+        overlayButton = miuixButton("开启悬浮窗") { toggleOverlay() }
+        overlayCard.addView(overlayButton)
+        overlayCard.addView(miuixButton("悬浮窗外观设置", primary = false) {
+            startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
         })
-        overlayCard.addView(TextView(this).apply {
-            text = "提示：悬浮窗不透明度上限为 80%，避免 Android 12 拦截游戏触摸；" +
-                "穿透模式下无法拖动，可在设置中切换。"
-            textSize = 12f
-            setTextColor(0xFF8B93A2.toInt())
-            setPadding(0, dp(8), 0, 0)
+        overlayCard.addView(miuixSub("悬浮窗不透明度上限 80%，避免 Android 12 拦截游戏触摸；穿透模式下无法拖动，可在设置中切换。").apply {
+            setPadding(0, miuixDp(10), 0, 0)
         })
         root.addView(overlayCard)
 
-        val modeCard = card()
-        modeCard.addView(title("运行模式"))
+        val modeCard = miuixCard()
+        modeCard.addView(miuixTitle("运行模式"))
         shizukuStatus = TextView(this).apply {
             textSize = 13f
-            setTextColor(0xFF5A6270.toInt())
-            setPadding(0, dp(6), 0, dp(8))
+            setTextColor(MiuixStyle.SUB)
+            setPadding(0, miuixDp(6), 0, miuixDp(8))
         }
         modeCard.addView(shizukuStatus)
 
@@ -205,26 +196,15 @@ class MainActivity : Activity(), GamepadRepository.Listener, ShizukuManager.List
         }
         modeCard.addView(shizukuSwitch)
 
-        authButton = Button(this).apply {
-            text = "请求 Shizuku 授权"
-            setOnClickListener { ShizukuManager.requestPermission(this@MainActivity) }
+        authButton = miuixButton("请求 Shizuku 授权", primary = false) {
+            ShizukuManager.requestPermission(this@MainActivity)
         }
         modeCard.addView(authButton)
-
-        modeCard.addView(Button(this).apply {
-            text = "打开调试面板"
-            setOnClickListener {
-                startActivity(Intent(this@MainActivity, DebugActivity::class.java))
-            }
+        modeCard.addView(miuixButton("打开调试面板", primary = false) {
+            startActivity(Intent(this@MainActivity, DebugActivity::class.java))
         })
-
-        modeCard.addView(TextView(this).apply {
-            text = "普通模式只能在本应用获得焦点时读取手柄；" +
-                "高级模式通过 Shizuku 以 shell 身份只读 /dev/input，可在其他应用前台时继续显示。" +
-                "若设备限制 shell 读取输入节点，高级模式会失败并回退，普通模式不受影响。"
-            textSize = 12f
-            setTextColor(0xFF8B93A2.toInt())
-            setPadding(0, dp(8), 0, 0)
+        modeCard.addView(miuixSub("普通模式只能在本应用获得焦点时读取手柄；高级模式通过 Shizuku 以 shell 身份只读 /dev/input，可在其他应用前台时继续显示。若设备限制 shell 读取输入节点，高级模式会失败并回退，普通模式不受影响。").apply {
+            setPadding(0, miuixDp(10), 0, 0)
         })
         root.addView(modeCard)
 
@@ -281,7 +261,7 @@ class MainActivity : Activity(), GamepadRepository.Listener, ShizukuManager.List
             s.connected -> "已连接：${s.deviceName}"
             else -> "未检测到手柄，连接后按任意键"
         }
-        statusText.setTextColor(if (s.connected) 0xFF1F9D55.toInt() else 0xFF8B93A2.toInt())
+        statusText.setTextColor(if (s.connected) 0xFF1F9D55.toInt() else 0xFF8A8A8E.toInt())
 
         preview.setState(s)
         axisText.text = String.format(
@@ -344,32 +324,9 @@ class MainActivity : Activity(), GamepadRepository.Listener, ShizukuManager.List
         }
     }
 
-    private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply {
-            cornerRadius = dp(18).toFloat()
-            setColor(Color.WHITE)
-            setStroke(dp(1), 0xFFE6E9EF.toInt())
-        }
-        setPadding(dp(16), dp(14), dp(16), dp(14))
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(12) }
-    }
-
-    private fun title(t: String): TextView = TextView(this).apply {
-        text = t
-        textSize = 17f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(0xFF23262E.toInt())
-    }
-
     private fun versionName(): String = runCatching {
         packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0"
     }.getOrDefault("1.0")
-
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
 
     private companion object {
         const val REQ_OVERLAY = 1001

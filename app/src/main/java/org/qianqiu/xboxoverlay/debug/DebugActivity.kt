@@ -1,9 +1,7 @@
 package org.qianqiu.xboxoverlay.debug
 
 import android.app.Activity
-import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -16,8 +14,12 @@ import android.widget.TextView
 import org.qianqiu.xboxoverlay.data.Prefs
 import org.qianqiu.xboxoverlay.input.GamepadRepository
 import org.qianqiu.xboxoverlay.shizuku.ShizukuManager
+import org.qianqiu.xboxoverlay.ui.MiuixStyle
+import org.qianqiu.xboxoverlay.ui.miuixButton
+import org.qianqiu.xboxoverlay.ui.miuixCard
+import org.qianqiu.xboxoverlay.ui.miuixDp
+import org.qianqiu.xboxoverlay.ui.miuixTitle
 import java.util.Locale
-import kotlin.math.roundToInt
 
 class DebugActivity : Activity(), ShizukuManager.Listener {
 
@@ -64,92 +66,86 @@ class DebugActivity : Activity(), ShizukuManager.Listener {
     }
 
     private fun buildUi() {
-        val scroll = ScrollView(this).apply { setBackgroundColor(0xFFF6F7F9.toInt()) }
+        val scroll = ScrollView(this).apply { setBackgroundColor(MiuixStyle.BG) }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(20), dp(16), dp(24))
+            setPadding(miuixDp(16), miuixDp(28), miuixDp(16), miuixDp(28))
         }
         scroll.addView(root, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
         root.addView(TextView(this).apply {
             text = "调试面板"
-            textSize = 22f
+            textSize = 30f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(0xFF23262E.toInt())
+            setTextColor(MiuixStyle.TEXT)
+            setPadding(0, 0, 0, miuixDp(16))
         })
 
-        val shizukuCard = card()
-        shizukuCard.addView(title("Shizuku 状态"))
+        val shizukuCard = miuixCard()
+        shizukuCard.addView(miuixTitle("Shizuku 状态"))
         shizukuStatus = TextView(this).apply {
             textSize = 13f
-            setTextColor(0xFF5A6270.toInt())
-            setPadding(0, dp(6), 0, dp(8))
+            setTextColor(MiuixStyle.SUB)
+            setPadding(0, miuixDp(6), 0, miuixDp(8))
         }
         shizukuCard.addView(shizukuStatus)
-
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(button("刷新") { ShizukuManager.refreshState() })
-        row.addView(button("授权") { ShizukuManager.requestPermission(this) })
-        shizukuCard.addView(row)
-
-        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row2.addView(button("启动监听") {
-            ShizukuManager.startStream(GamepadRepository.state.deviceName)
-        })
-        row2.addView(button("停止") { ShizukuManager.stopStream() })
-        shizukuCard.addView(row2)
+        shizukuCard.addView(row(
+            smallButton("刷新状态") { ShizukuManager.refreshState() },
+            smallButton("请求授权") { ShizukuManager.requestPermission(this) }
+        ))
+        shizukuCard.addView(row(
+            smallButton("启动监听") { ShizukuManager.startStream(GamepadRepository.state.deviceName) },
+            smallButton("停止监听") { ShizukuManager.stopStream() }
+        ))
         root.addView(shizukuCard)
 
-        val deviceCard = card()
-        deviceCard.addView(title("输入设备"))
+        val deviceCard = miuixCard()
+        deviceCard.addView(miuixTitle("输入设备"))
         devicesText = TextView(this).apply {
             textSize = 12f
-            setTextColor(0xFF3A3F4A.toInt())
-            setPadding(0, dp(6), 0, dp(6))
+            setTextColor(MiuixStyle.TEXT)
+            setPadding(0, miuixDp(6), 0, miuixDp(6))
+            setLineSpacing(0f, 1.2f)
         }
         deviceCard.addView(devicesText)
-        deviceCard.addView(button("读取 /dev/input（需 Shizuku）") {
+        deviceCard.addView(miuixButton("读取 /dev/input（需 Shizuku）", primary = false) {
             ShizukuManager.dumpDevices { text -> runOnUiThread { nodeText.text = text } }
         })
         nodeText = TextView(this).apply {
             textSize = 10f
             typeface = Typeface.MONOSPACE
-            setTextColor(0xFF5A6270.toInt())
-            setPadding(0, dp(6), 0, 0)
+            setTextColor(MiuixStyle.SUB)
+            setPadding(0, miuixDp(8), 0, 0)
         }
         deviceCard.addView(nodeText)
         root.addView(deviceCard)
 
-        val axisCard = card()
-        axisCard.addView(title("实时轴数据"))
+        val axisCard = miuixCard()
+        axisCard.addView(miuixTitle("实时轴数据"))
         axesText = TextView(this).apply {
             textSize = 13f
             typeface = Typeface.MONOSPACE
-            setTextColor(0xFF3A3F4A.toInt())
-            setPadding(0, dp(6), 0, 0)
+            setTextColor(MiuixStyle.TEXT)
+            setPadding(0, miuixDp(6), 0, 0)
         }
         axisCard.addView(axesText)
         root.addView(axisCard)
 
-        val logCard = card()
-        logCard.addView(title("事件日志"))
+        val logCard = miuixCard()
+        logCard.addView(miuixTitle("事件日志"))
         logScroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(260)
-            )
+                ViewGroup.LayoutParams.MATCH_PARENT, miuixDp(260)
+            ).apply { topMargin = miuixDp(6) }
         }
         logView = TextView(this).apply {
             textSize = 10f
             typeface = Typeface.MONOSPACE
-            setTextColor(0xFF3A3F4A.toInt())
+            setTextColor(MiuixStyle.TEXT)
         }
         logScroll.addView(logView)
-        logCard.addView(logScroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(260)
-        ).apply { topMargin = dp(6) })
-        logCard.addView(button("清空日志") {
+        logCard.addView(logScroll)
+        logCard.addView(miuixButton("清空日志", primary = false) {
             DebugLog.clear()
             refresh()
         })
@@ -157,6 +153,18 @@ class DebugActivity : Activity(), ShizukuManager.Listener {
 
         setContentView(scroll)
     }
+
+    private fun row(a: Button, b: Button): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(0, miuixDp(8), 0, 0)
+        a.layoutParams = LinearLayout.LayoutParams(0, miuixDp(44), 1f).apply { rightMargin = miuixDp(6) }
+        b.layoutParams = LinearLayout.LayoutParams(0, miuixDp(44), 1f).apply { leftMargin = miuixDp(6) }
+        addView(a)
+        addView(b)
+    }
+
+    private fun smallButton(text: String, onClick: () -> Unit): Button =
+        miuixButton(text, primary = false, onClick = onClick).apply { textSize = 13f }
 
     private fun refresh() {
         val st = ShizukuManager.state
@@ -196,34 +204,4 @@ class DebugActivity : Activity(), ShizukuManager.Listener {
         ShizukuManager.State.LEGACY -> "版本过旧"
         ShizukuManager.State.ERROR -> "异常"
     }
-
-    private fun button(text: String, onClick: () -> Unit): Button = Button(this).apply {
-        this.text = text
-        textSize = 12f
-        setOnClickListener { onClick() }
-        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-    }
-
-    private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply {
-            cornerRadius = dp(16).toFloat()
-            setColor(Color.WHITE)
-            setStroke(dp(1), 0xFFE6E9EF.toInt())
-        }
-        setPadding(dp(14), dp(12), dp(14), dp(12))
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(12) }
-    }
-
-    private fun title(t: String): TextView = TextView(this).apply {
-        text = t
-        textSize = 16f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(0xFF23262E.toInt())
-    }
-
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
 }
