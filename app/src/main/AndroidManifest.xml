@@ -37,9 +37,6 @@
             android:name=".OverlayService"
             android:exported="false" />
 
-        <service
-            android:name=".shizuku.EvdevUserService"
-            android:exported="false" />
 
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

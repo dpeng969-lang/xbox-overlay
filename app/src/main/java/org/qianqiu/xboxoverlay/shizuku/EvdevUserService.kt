@@ -1,81 +1,65 @@
 package org.qianqiu.xboxoverlay.shizuku
 
-import android.app.Service
-import android.content.Intent
-import android.os.IBinder
 import android.os.Process
 import java.io.File
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * 由 Shizuku 以 shell 身份启动的用户服务。
- * 只做只读操作：枚举 /dev/input、执行 getevent -p、读取事件节点。
- */
-class EvdevUserService : Service() {
+class EvdevUserService : IEvdevService.Stub() {
 
     @Volatile
     private var running = false
     private var worker: Thread? = null
     private var currentStream: FileInputStream? = null
 
-    private val binder = object : IEvdevService.Stub() {
-
-        override fun start(deviceName: String?, callback: IEvdevCallback?) {
-            stopInternal()
-            if (callback == null) return
-
-            running = true
-            val wanted = deviceName ?: ""
-
-            worker = Thread({
-                try {
-                    val node = findNode(wanted)
-                    if (node == null) {
-                        runCatching {
-                            callback.onError("未找到可读的输入设备节点，可能被 SELinux 限制")
-                        }
-                        return@Thread
-                    }
-
-                    val info = readDeviceInfo(node)
-                    runCatching { callback.onReady(node, info) }
-                    readLoop(File(node), callback)
-                } catch (t: Throwable) {
-                    if (running) {
-                        runCatching { callback.onError("读取失败：${t.message}") }
-                    }
-                }
-            }, "evdev-reader").apply { start() }
-        }
-
-        override fun stop() {
-            stopInternal()
-        }
-
-        override fun listDevices(): String = buildString {
-            appendLine("== /dev/input ==")
-            File("/dev/input").listFiles()?.sortedBy { it.name }?.forEach { f ->
-                val name = runCatching {
-                    File("/sys/class/input/${f.name}/device/name").readText().trim()
-                }.getOrDefault("?")
-                appendLine("${f.name}  ${if (f.canRead()) "可读" else "不可读"}  $name")
-            }
-            appendLine()
-            appendLine("== getevent -p ==")
-            append(
-                runCatching { exec("/system/bin/getevent", "-p") }
-                    .getOrElse { "执行失败：${it.message}" }
-            )
-        }
+    override fun destroy() {
+        stopInternal()
+        System.exit(0)
     }
 
-    override fun onBind(intent: Intent?): IBinder = binder
-
-    override fun onDestroy() {
+    override fun start(deviceName: String?, callback: IEvdevCallback?) {
         stopInternal()
-        super.onDestroy()
+        if (callback == null) return
+
+        running = true
+        val wanted = deviceName ?: ""
+
+        worker = Thread({
+            try {
+                val node = findNode(wanted)
+                if (node == null) {
+                    runCatching { callback.onError("未找到可读的输入设备节点，可能被 SELinux 限制") }
+                    return@Thread
+                }
+
+                val info = readDeviceInfo(node)
+                runCatching { callback.onReady(node, info) }
+                readLoop(File(node), callback)
+            } catch (t: Throwable) {
+                if (running) runCatching { callback.onError("读取失败：${t.message}") }
+            }
+        }, "evdev-reader").apply { start() }
+    }
+
+    override fun stop() {
+        stopInternal()
+    }
+
+    override fun listDevices(): String = buildString {
+        appendLine("== /dev/input ==")
+        File("/dev/input").listFiles()?.sortedBy { it.name }?.forEach { f ->
+            val name = runCatching {
+                File("/sys/class/input/${f.name}/device/name").readText().trim()
+            }.getOrDefault("?")
+            appendLine("${f.name}  ${if (f.canRead()) "可读" else "不可读"}  $name")
+        }
+        appendLine()
+        appendLine("== getevent -p ==")
+        append(
+            runCatching { exec("/system/bin/getevent", "-p") }
+                .getOrElse { "执行失败：${it.message}" }
+        )
     }
 
     private fun stopInternal() {
