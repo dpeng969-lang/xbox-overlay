@@ -128,7 +128,7 @@ class XboxControllerView @JvmOverloads constructor(
         canvas.drawCircle(cx, cy, 28f, stroke)
 
         val dx = x.coerceIn(-1f, 1f) * 12f
-        val dy = -y.coerceIn(-1f, 1f) * 12f
+        val dy = y.coerceIn(-1f, 1f) * 12f
         fill.color = accent
         canvas.drawCircle(cx + dx, cy + dy, 6f, fill)
 
